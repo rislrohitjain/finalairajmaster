@@ -233,7 +233,7 @@ class MCPPostgresClient:
                 "server": self._server_info,
                 "transport": probe.get("transport", "inprocess-jsonrpc"),
                 "tools_count": len(tools),
-                "error": probe.get("error"),
+                "error": None if probe.get("ok") else "MCP database probe unavailable",
             }
         except Exception as e:
             return {

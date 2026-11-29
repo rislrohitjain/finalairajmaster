@@ -1361,6 +1361,22 @@ def _lookup_in_memory_master(query: str) -> Dict[str, Any]:
                     return result
         return None
 
+    is_direct_count_fb = bool(
+        re.search(r"\b(?:count|number\s+of|how\s+many|total\s+(?:number|count)?|kitne|kitni|sankhya)\b", q_lower)
+        or any(w in q_lower for w in ["संख्या", "कितने", "कितनी"])
+    )
+    explicit_list_fb = bool(
+        re.search(r"\b(?:list|name|names|naam|which|kaun|kaun\s*se|kaunsi|show\s+all)\b", q_lower)
+        or any(w in q_lower for w in ["नाम", "सूची", "बताएं", "दिखाएं", "कौन"])
+    )
+    is_single_count_fb = is_direct_count_fb and not explicit_list_fb
+    has_explicit_div_fb = bool(
+        re.search(r"\b[a-z]+\s+(?:division|sambhag)\b", q_lower)
+        or re.search(r"[\u0900-\u097F]+\s+संभाग", q_lower)
+    )
+    has_div_word_fb = any(w in q_lower for w in ["division", "divisions", "sambhag", "संभाग"])
+    has_dist_word_fb = any(w in q_lower for w in ["district", "districts", "जिला", "जिले", "zila", "zile"])
+
     def match_division():
         for term in terms:
             for dv in FALLBACK_DIVISIONS:
@@ -1385,12 +1401,48 @@ def _lookup_in_memory_master(query: str) -> Dict[str, Any]:
                         "divisional_commissioner": dv.get("divisional_commissioner"),
                         "districts_count": len(child_districts),
                         "districts": child_districts,
-                        "lgd_code": dv.get("lgd_code")
+                        "lgd_code": dv.get("lgd_code"),
+                        "direct_count_query": is_single_count_fb,
+                        "count_target": "districts" if is_single_count_fb else None,
+                        "count_value": len(child_districts) if is_single_count_fb else None,
+                        "count_scope": dv["name_en"],
                     }
                     return result
         return None
 
     # Check match priority
+    if is_single_count_fb and not has_explicit_div_fb:
+        if has_div_word_fb and not has_dist_word_fb:
+            result["matched"] = True
+            result["entity_type"] = "State"
+            result["entity_name"] = "Rajasthan"
+            result["lineage"] = {"state": "Rajasthan", "divisions_count": len(FALLBACK_DIVISIONS)}
+            result["breadcrumbs"] = ["Rajasthan", f"{len(FALLBACK_DIVISIONS)} Divisions"]
+            result["details"] = {
+                "direct_count_query": True,
+                "count_target": "divisions",
+                "count_value": len(FALLBACK_DIVISIONS),
+                "count_scope": "Rajasthan",
+            }
+            return result
+        if has_dist_word_fb and ("rajasthan" in q_lower or "राजस्थान" in q_lower):
+            result["matched"] = True
+            result["entity_type"] = "State"
+            result["entity_name"] = "Rajasthan"
+            result["lineage"] = {"state": "Rajasthan", "districts_count": len(FALLBACK_DISTRICTS)}
+            result["breadcrumbs"] = ["Rajasthan", f"{len(FALLBACK_DISTRICTS)} Districts"]
+            result["details"] = {
+                "direct_count_query": True,
+                "count_target": "districts",
+                "count_value": len(FALLBACK_DISTRICTS),
+                "count_scope": "Rajasthan",
+            }
+            return result
+
+    if has_explicit_div_fb and not any(k in q_lower for k in ["village", "gaon", "गाँव", "ग्राम", "panchayat", "tehsil", "block", "तहसील", "ब्लॉक"]):
+        m = match_division()
+        if m: return m
+
     if any(k in q_lower for k in ["village", "gaon", "गाँव", "ग्राम"]):
         m = match_village()
         if m: return m
