@@ -266,14 +266,49 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
   ];
   private activityListener = () => this.onUserActivity();
 
-  // --- User Auth & Profile Modal (Req 8) ---
+  // --- User Auth & Profile Modal (Req 8 + Location & Map Picker) ---
   isUserAuthModalOpen: boolean = false;
   userAuthTab: 'login' | 'register' | 'profile' = 'login';
   userLoginForm = { username: '', password: '' };
   userRegisterForm = { name: '', username: '', phone: '', email: '', password: '', preferred_language: 'en' };
-  userProfileForm = { name: '', phone: '', email: '', preferred_language: 'en' };
+  userProfileForm = {
+    name: '',
+    phone: '',
+    email: '',
+    pincode: '',
+    location_label: '',
+    lat: 26.9124,
+    lon: 75.7873,
+    preferred_language: 'en'
+  };
   userAuthNotice: string = '';
   isUserAuthLoading: boolean = false;
+
+  // --- Interactive Map & Location Picker ---
+  isMapPickerOpen: boolean = false;
+  mapSelectedLat: number = 26.9124;
+  mapSelectedLon: number = 75.7873;
+  isMapGeocoding: boolean = false;
+  mapGeocodeNotice: string = '';
+  mapFoundPincode: string = '';
+  mapFoundLocation: string = '';
+
+  readonly rajasthanPresets = [
+    { name: 'Jaipur (Capital)', pincode: '302001', district: 'Jaipur', division: 'Jaipur', lat: 26.9124, lon: 75.7873 },
+    { name: 'Muhana (Sanganer)', pincode: '302029', district: 'Jaipur', division: 'Jaipur', lat: 26.8016, lon: 75.7483 },
+    { name: 'Jodhpur (Sun City)', pincode: '342001', district: 'Jodhpur', division: 'Jodhpur', lat: 26.2389, lon: 73.0243 },
+    { name: 'Kota (Coaching Hub)', pincode: '324001', district: 'Kota', division: 'Kota', lat: 25.2138, lon: 75.8648 },
+    { name: 'Udaipur (City of Lakes)', pincode: '313001', district: 'Udaipur', division: 'Udaipur', lat: 24.5854, lon: 73.7125 },
+    { name: 'Bikaner (Thar Desert)', pincode: '334001', district: 'Bikaner', division: 'Bikaner', lat: 28.0229, lon: 73.3119 },
+    { name: 'Ajmer (Holy Shrine)', pincode: '305001', district: 'Ajmer', division: 'Ajmer', lat: 26.4499, lon: 74.6399 },
+    { name: 'Balotra (New District)', pincode: '344022', district: 'Balotra', division: 'Jodhpur', lat: 25.8346, lon: 72.2407 },
+    { name: 'Sikar (Shekhawati)', pincode: '332001', district: 'Sikar', division: 'Sikar', lat: 27.6094, lon: 75.1398 },
+    { name: 'Bharatpur (Brij Bhoomi)', pincode: '321001', district: 'Bharatpur', division: 'Bharatpur', lat: 27.2152, lon: 77.5030 }
+  ];
+
+  // --- AI Governance Modal (India & Rajasthan) ---
+  isAiGovernanceModalOpen: boolean = false;
+  aiGovernanceTab: 'national' | 'rajasthan' | 'audit' = 'national';
 
   // --- First-Time Greeting & Respectful Name Capture (Req 9) ---
   isAwaitingName: boolean = true;
@@ -295,15 +330,20 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
     if (event) {
       event.preventDefault();
     }
-    if (this.auth.isLoggedIn()) {
-      this.router.navigate(['/admin/dashboard']);
-    } else {
-      if (this.isChatHidden) {
-        this.isChatHidden = false;
-        this.resetInactivityTimer();
-      }
-      this.router.navigate(['/']);
+    this.isSidebarOpen = false;
+    this.isQuestionsModalOpen = false;
+    this.isAboutModalOpen = false;
+    this.isTextFlowModalOpen = false;
+    this.isAudioFlowModalOpen = false;
+    this.isUserAuthModalOpen = false;
+    if (this.isVoiceAgentOpen) {
+      this.closeVoiceAgent();
     }
+    if (this.isChatHidden) {
+      this.isChatHidden = false;
+      this.resetInactivityTimer();
+    }
+    this.router.navigate(['/']);
   }
 
   setViewMode(msg: ChatMessage, mode: 'preview' | 'raw'): void {
@@ -610,10 +650,12 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
     return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
   }
 
-  // --- User Auth & Profile Modal Methods (Req 8) ---
+  // --- User Auth & Profile Modal Methods (Req 8 + Location & Map Picker) ---
   openUserAuthModal(tab: 'login' | 'register' | 'profile' = 'login'): void {
     this.userAuthNotice = '';
     const current = this.userService.currentUser();
+    const guestLoc = this.userService.getStoredGuestLocation();
+
     if (this.userService.isLoggedIn() && current) {
       this.userAuthTab = 'profile';
       if (tab === 'login' || tab === 'register') {
@@ -623,10 +665,24 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
         name: current.name || '',
         phone: current.phone || '',
         email: current.email || '',
+        pincode: current.pincode || this.detectedPincode || '',
+        location_label: current.location_label || this.detectedLocationLabel || '',
+        lat: current.lat || 26.9124,
+        lon: current.lon || 75.7873,
         preferred_language: current.preferred_language || 'en'
       };
     } else {
-      this.userAuthTab = tab === 'profile' ? 'login' : tab;
+      this.userAuthTab = tab;
+      this.userProfileForm = {
+        name: this.userService.guestName() || '',
+        phone: '',
+        email: '',
+        pincode: guestLoc?.pincode || this.detectedPincode || '',
+        location_label: guestLoc?.location_label || this.detectedLocationLabel || '',
+        lat: guestLoc?.lat || 26.9124,
+        lon: guestLoc?.lon || 75.7873,
+        preferred_language: this.selectedLanguage || 'en'
+      };
     }
     this.isUserAuthModalOpen = true;
   }
@@ -634,6 +690,7 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
   closeUserAuthModal(): void {
     this.isUserAuthModalOpen = false;
     this.userAuthNotice = '';
+    this.isMapPickerOpen = false;
   }
 
   setUserAuthTab(tab: 'login' | 'register' | 'profile'): void {
@@ -677,8 +734,15 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
           name: res.user.name || '',
           phone: res.user.phone || '',
           email: res.user.email || '',
+          pincode: res.user.pincode || this.detectedPincode || '',
+          location_label: res.user.location_label || this.detectedLocationLabel || '',
+          lat: res.user.lat || 26.9124,
+          lon: res.user.lon || 75.7873,
           preferred_language: res.user.preferred_language || 'en'
         };
+        if (res.user.pincode) this.detectedPincode = res.user.pincode;
+        if (res.user.location_label) this.detectedLocationLabel = res.user.location_label;
+        this.updateQuickChipsForLocation(res.user.pincode, res.user.location_label);
         this.userAuthNotice = `✓ Welcome back, ${res.user.name || res.user.username} ji!`;
         this.updateGreetingForUser(res.user.name);
         setTimeout(() => this.closeUserAuthModal(), 900);
@@ -715,6 +779,10 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
           name: res.user.name || '',
           phone: res.user.phone || '',
           email: res.user.email || '',
+          pincode: res.user.pincode || this.detectedPincode || '',
+          location_label: res.user.location_label || this.detectedLocationLabel || '',
+          lat: res.user.lat || 26.9124,
+          lon: res.user.lon || 75.7873,
           preferred_language: res.user.preferred_language || 'en'
         };
         this.userAuthNotice = `✓ Profile created successfully! Welcome, ${res.user.name} ji!`;
@@ -734,18 +802,40 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
       return;
     }
     this.isUserAuthLoading = true;
-    this.userAuthNotice = 'Saving profile changes...';
-    this.userService.updateProfile(this.userProfileForm).subscribe({
-      next: (res) => {
-        this.isUserAuthLoading = false;
-        this.userAuthNotice = '✓ Profile updated successfully!';
-        setTimeout(() => this.closeUserAuthModal(), 900);
-      },
-      error: (err) => {
-        this.isUserAuthLoading = false;
-        this.userAuthNotice = 'Update error: ' + this.extractAuthError(err, 'Could not update profile.');
-      }
-    });
+    this.userAuthNotice = 'Saving profile & location preferences...';
+
+    if (this.userProfileForm.pincode) {
+      this.detectedPincode = this.userProfileForm.pincode;
+    }
+    if (this.userProfileForm.location_label) {
+      this.detectedLocationLabel = this.userProfileForm.location_label;
+    }
+    this.updateQuickChipsForLocation(this.userProfileForm.pincode, this.userProfileForm.location_label);
+
+    if (this.userService.isLoggedIn()) {
+      this.userService.updateProfile(this.userProfileForm).subscribe({
+        next: (res) => {
+          this.isUserAuthLoading = false;
+          this.userAuthNotice = '✓ Profile & Pincode saved successfully!';
+          setTimeout(() => this.closeUserAuthModal(), 900);
+        },
+        error: (err) => {
+          this.isUserAuthLoading = false;
+          this.userAuthNotice = 'Update error: ' + this.extractAuthError(err, 'Could not update profile.');
+        }
+      });
+    } else {
+      this.userService.setUserName(this.userProfileForm.name);
+      this.userService.setGuestLocation(
+        this.userProfileForm.pincode,
+        this.userProfileForm.location_label,
+        this.userProfileForm.lat,
+        this.userProfileForm.lon
+      );
+      this.isUserAuthLoading = false;
+      this.userAuthNotice = '✓ Location & profile preferences saved!';
+      setTimeout(() => this.closeUserAuthModal(), 900);
+    }
   }
 
   onUserLogout(): void {
@@ -757,6 +847,175 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
 
   onAdminLogout(): void {
     this.auth.logout();
+  }
+
+  // --- Map Picker & Pincode Resolution Methods ---
+  toggleMapPicker(): void {
+    this.isMapPickerOpen = !this.isMapPickerOpen;
+    if (this.isMapPickerOpen) {
+      if (this.userProfileForm.lat && this.userProfileForm.lon) {
+        this.mapSelectedLat = this.userProfileForm.lat;
+        this.mapSelectedLon = this.userProfileForm.lon;
+      }
+      this.mapFoundPincode = this.userProfileForm.pincode;
+      this.mapFoundLocation = this.userProfileForm.location_label;
+    }
+  }
+
+  selectRajasthanPreset(preset: any): void {
+    this.mapSelectedLat = preset.lat;
+    this.mapSelectedLon = preset.lon;
+    this.mapFoundPincode = preset.pincode;
+    this.mapFoundLocation = `${preset.name}, ${preset.district} (${preset.division} Division)`;
+    this.userProfileForm.pincode = preset.pincode;
+    this.userProfileForm.location_label = this.mapFoundLocation;
+    this.userProfileForm.lat = preset.lat;
+    this.userProfileForm.lon = preset.lon;
+    this.mapGeocodeNotice = `✓ Selected ${preset.name} (PIN: ${preset.pincode})`;
+  }
+
+  onMapClick(event: MouseEvent): void {
+    const target = event.currentTarget as HTMLElement;
+    if (!target) return;
+    const rect = target.getBoundingClientRect();
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+    const width = rect.width;
+    const height = rect.height;
+
+    // Rajasthan geographic bounds:
+    // Longitude: 69.5°E to 78.5°E (span 9.0°)
+    // Latitude: 30.5°N (top) to 23.0°N (bottom) (span 7.5°)
+    const minLon = 69.5;
+    const maxLon = 78.5;
+    const minLat = 23.0;
+    const maxLat = 30.5;
+
+    const lon = minLon + (x / width) * (maxLon - minLon);
+    const lat = maxLat - (y / height) * (maxLat - minLat);
+
+    this.mapSelectedLat = parseFloat(lat.toFixed(4));
+    this.mapSelectedLon = parseFloat(lon.toFixed(4));
+    this.resolveMapCoordinates(this.mapSelectedLat, this.mapSelectedLon);
+  }
+
+  resolveMapCoordinates(lat: number, lon: number): void {
+    this.isMapGeocoding = true;
+    this.mapGeocodeNotice = 'Locating pincode and administrative area on map...';
+    this.chatService.reverseGeocode(lat, lon).subscribe({
+      next: (res) => {
+        this.isMapGeocoding = false;
+        if (res && res.status === 'ok') {
+          const pin = res.pincode || '';
+          const label = res.display_label || `${lat.toFixed(2)}°N, ${lon.toFixed(2)}°E`;
+          this.mapFoundPincode = pin;
+          this.mapFoundLocation = label;
+          this.userProfileForm.pincode = pin;
+          this.userProfileForm.location_label = label;
+          this.userProfileForm.lat = lat;
+          this.userProfileForm.lon = lon;
+          this.mapGeocodeNotice = `✓ Located: ${label} ${pin ? '(PIN: ' + pin + ')' : ''}`;
+        } else {
+          this.mapGeocodeNotice = `Selected point: ${lat.toFixed(3)}°N, ${lon.toFixed(3)}°E`;
+        }
+      },
+      error: () => {
+        this.isMapGeocoding = false;
+        this.mapGeocodeNotice = `Selected point: ${lat.toFixed(3)}°N, ${lon.toFixed(3)}°E`;
+      }
+    });
+  }
+
+  useGpsForMapPicker(): void {
+    if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
+      this.mapGeocodeNotice = 'GPS unavailable on this browser.';
+      return;
+    }
+    this.isMapGeocoding = true;
+    this.mapGeocodeNotice = 'Reading your exact GPS position...';
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = parseFloat(pos.coords.latitude.toFixed(4));
+        const lon = parseFloat(pos.coords.longitude.toFixed(4));
+        this.mapSelectedLat = lat;
+        this.mapSelectedLon = lon;
+        this.resolveMapCoordinates(lat, lon);
+      },
+      () => {
+        this.isMapGeocoding = false;
+        this.mapGeocodeNotice = 'GPS permission denied or unavailable.';
+      },
+      { timeout: 8000 }
+    );
+  }
+
+  applyMapLocation(): void {
+    if (this.mapFoundPincode) {
+      this.userProfileForm.pincode = this.mapFoundPincode;
+      this.detectedPincode = this.mapFoundPincode;
+    }
+    if (this.mapFoundLocation) {
+      this.userProfileForm.location_label = this.mapFoundLocation;
+      this.detectedLocationLabel = this.mapFoundLocation;
+    }
+    this.userProfileForm.lat = this.mapSelectedLat;
+    this.userProfileForm.lon = this.mapSelectedLon;
+
+    if (!this.userService.isLoggedIn()) {
+      this.userService.setGuestLocation(
+        this.userProfileForm.pincode,
+        this.userProfileForm.location_label,
+        this.userProfileForm.lat,
+        this.userProfileForm.lon
+      );
+    }
+    this.updateQuickChipsForLocation(this.userProfileForm.pincode, this.userProfileForm.location_label);
+    this.isMapPickerOpen = false;
+  }
+
+  updateQuickChipsForLocation(pincode?: string, label?: string): void {
+    const chips: string[] = [];
+    if (pincode) {
+      chips.push(`Details of pincode ${pincode}`);
+    }
+    if (label) {
+      chips.push(`Administrative hierarchy of ${label}`);
+      chips.push(`Which tehsil and division cover ${label}?`);
+    }
+    for (const q of this.quickChips) {
+      if (chips.length >= 6) break;
+      if (!chips.includes(q)) chips.push(q);
+    }
+    this.quickChips = chips;
+  }
+
+  onPincodeInputChange(pin: string): void {
+    const clean = (pin || '').trim();
+    if (clean.length === 6 && /^\d{6}$/.test(clean)) {
+      const match = this.rajasthanPresets.find(p => p.pincode === clean);
+      if (match) {
+        this.userProfileForm.location_label = `${match.name}, ${match.district}`;
+        this.userProfileForm.lat = match.lat;
+        this.userProfileForm.lon = match.lon;
+        this.mapSelectedLat = match.lat;
+        this.mapSelectedLon = match.lon;
+        this.mapFoundPincode = match.pincode;
+        this.mapFoundLocation = this.userProfileForm.location_label;
+      }
+    }
+  }
+
+  // --- AI Governance Modal Methods (Req 2) ---
+  openAiGovernanceModal(): void {
+    this.isAiGovernanceModalOpen = true;
+  }
+
+  closeAiGovernanceModal(): void {
+    this.isAiGovernanceModalOpen = false;
+  }
+
+  setAiGovernanceTab(tab: 'national' | 'rajasthan' | 'audit'): void {
+    this.aiGovernanceTab = tab;
   }
 
   // --- Respectful First-Time Greeting & Name Setup (Req 9) ---

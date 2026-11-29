@@ -9,6 +9,10 @@ export interface UserProfile {
   name: string;
   phone?: string;
   email?: string;
+  pincode?: string;
+  location_label?: string;
+  lat?: number;
+  lon?: number;
   preferred_language: string;
   role: string;
   created_at: string;
@@ -28,6 +32,7 @@ export class UserService {
   private tokenKey = 'rajmaster_user_token';
   private profileKey = 'rajmaster_user_profile';
   private guestNameKey = 'rajmaster_guest_name';
+  private guestLocationKey = 'rajmaster_guest_location';
 
   currentUser = signal<UserProfile | null>(this.getStoredProfile());
   isLoggedIn = signal<boolean>(this.checkLoggedIn());
@@ -135,7 +140,16 @@ export class UserService {
     );
   }
 
-  updateProfile(data: { name?: string; phone?: string; email?: string; preferred_language?: string }): Observable<UserProfile> {
+  updateProfile(data: {
+    name?: string;
+    phone?: string;
+    email?: string;
+    pincode?: string;
+    location_label?: string;
+    lat?: number;
+    lon?: number;
+    preferred_language?: string;
+  }): Observable<UserProfile> {
     return this.http.put<UserProfile>(`${this.apiUrl}/profile`, data, { headers: this.getAuthHeaders() }).pipe(
       tap(updated => {
         if (updated) {
@@ -152,12 +166,30 @@ export class UserService {
           name: data.name !== undefined ? data.name : cur.name,
           phone: data.phone !== undefined ? data.phone : cur.phone,
           email: data.email !== undefined ? data.email : cur.email,
+          pincode: data.pincode !== undefined ? data.pincode : cur.pincode,
+          location_label: data.location_label !== undefined ? data.location_label : cur.location_label,
+          lat: data.lat !== undefined ? data.lat : cur.lat,
+          lon: data.lon !== undefined ? data.lon : cur.lon,
           preferred_language: data.preferred_language !== undefined ? data.preferred_language : cur.preferred_language
         };
         this.setProfile(updated);
         return of(updated);
       })
     );
+  }
+
+  getStoredGuestLocation(): { pincode?: string; location_label?: string; lat?: number; lon?: number } | null {
+    try {
+      const data = localStorage.getItem(this.guestLocationKey);
+      return data ? JSON.parse(data) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  setGuestLocation(pincode: string, location_label: string, lat?: number, lon?: number): void {
+    const loc = { pincode, location_label, lat, lon };
+    localStorage.setItem(this.guestLocationKey, JSON.stringify(loc));
   }
 
   setUserName(name: string): void {

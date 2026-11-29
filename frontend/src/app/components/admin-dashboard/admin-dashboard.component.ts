@@ -100,12 +100,7 @@ export class AdminDashboardComponent implements OnInit {
 
   onBrandClick(event?: Event): void {
     if (event) event.preventDefault();
-    if (this.auth.isLoggedIn()) {
-      this.activeTab = 'llm';
-      this.router.navigate(['/admin/dashboard']);
-    } else {
-      this.router.navigate(['/']);
-    }
+    this.router.navigate(['/']);
   }
 
   ngOnInit(): void {

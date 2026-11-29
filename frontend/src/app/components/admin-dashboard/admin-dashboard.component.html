@@ -1,9 +1,9 @@
 <div class="min-h-screen bg-slate-100 flex flex-col font-sans">
   <!-- Admin Header -->
   <header class="bg-white border-b border-slate-200 px-4 sm:px-6 py-3.5 sm:py-4 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-xs">
-    <a [routerLink]="auth.isLoggedIn() ? '/admin/dashboard' : '/'" (click)="onBrandClick($event)"
+    <a routerLink="/" (click)="onBrandClick($event)"
        class="flex items-center space-x-3 cursor-pointer group hover:opacity-90 transition-opacity"
-       [title]="auth.isLoggedIn() ? 'RajMaster Administration (Current)' : 'Return to Chat Home'">
+       title="Return to Chat Home">
       <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl overflow-hidden shadow-md shadow-orange-500/20 border border-orange-300 bg-white flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
         <img src="avatar.png" onerror="this.onerror=null;this.src='avatar.svg';" alt="Admin Avatar" class="w-full h-full object-cover" />
       </div>
@@ -346,19 +346,19 @@
             <h2 class="font-bold text-slate-900 text-base">RajMaster Portal Scraper & ETL Pipeline</h2>
             <p class="text-xs text-slate-500">Source: https://rajmasters.rajasthan.gov.in/ • Async Polars & PostgreSQL Upsert</p>
           </div>
-          <div class="flex items-center space-x-3">
+          <div class="flex flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto">
             <div class="flex items-center space-x-1.5 text-xs font-medium text-slate-600">
               <span>Limit:</span>
               <input type="number" [(ngModel)]="syncLimit" min="50" max="1000" step="50"
-                     class="w-20 px-2 py-1 rounded-lg border border-slate-300 text-xs font-mono font-bold">
+                     class="w-16 sm:w-20 px-2 py-1 rounded-lg border border-slate-300 text-xs font-mono font-bold">
             </div>
             <button (click)="triggerSync('ALL')" [disabled]="isSyncing"
-                    class="px-4 py-2 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-bold text-xs shadow hover:shadow-md transition-all disabled:opacity-50 flex items-center space-x-1.5">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                    class="px-3 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-bold text-xs shadow hover:shadow-md transition-all disabled:opacity-50 flex items-center space-x-1.5 whitespace-nowrap">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
               <span>Sync All Masters</span>
             </button>
             <button type="button" (click)="exportExcelReport('scraper')" [disabled]="isExporting"
-                    class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow transition-all disabled:opacity-50 cursor-pointer flex items-center space-x-1">
+                    class="px-3 sm:px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow transition-all disabled:opacity-50 cursor-pointer flex items-center space-x-1 whitespace-nowrap">
               <span>📊</span>
               <span>Export Excel</span>
             </button>
@@ -800,21 +800,21 @@
       </div>
 
       <!-- ================= EDIT RECORD MODAL ================= -->
-      <div *ngIf="editingRecord" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 space-y-4 animate-in fade-in zoom-in-95 duration-150">
+      <div *ngIf="editingRecord" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+        <div class="bg-white rounded-3xl max-w-xl w-full max-h-[90dvh] p-4 sm:p-6 shadow-2xl border border-slate-200 flex flex-col gap-3 sm:gap-4 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
           
           <!-- Modal Header -->
-          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-            <div class="flex items-center space-x-2">
-              <span class="text-xl">✏️</span>
-              <div>
-                <h3 class="font-bold text-slate-900 text-base">Edit Geographic Master Record</h3>
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3 shrink-0">
+            <div class="flex items-center space-x-2 min-w-0">
+              <span class="text-xl shrink-0">✏️</span>
+              <div class="min-w-0">
+                <h3 class="font-bold text-slate-900 text-sm sm:text-base truncate">Edit Geographic Master Record</h3>
                 <p class="text-xs text-slate-500">
                   Tier: <strong class="text-orange-600 uppercase">{{ editingRecord.level }}</strong> • ID: #{{ editingRecord.id }}
                 </p>
               </div>
             </div>
-            <button (click)="closeEditModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1">
+            <button (click)="closeEditModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1 shrink-0 cursor-pointer">
               ✕
             </button>
           </div>
@@ -822,12 +822,12 @@
           <!-- Notice / Feedback Alert -->
           <div *ngIf="editModalNotice"
                [ngClass]="editModalNotice.startsWith('✓') ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'"
-               class="p-2.5 rounded-xl border text-xs font-semibold">
+               class="p-2.5 rounded-xl border text-xs font-semibold shrink-0">
             {{ editModalNotice }}
           </div>
 
           <!-- Edit Form Fields -->
-          <form (ngSubmit)="saveEditRecord()" (submit)="$event.preventDefault()" class="space-y-3.5">
+          <form (ngSubmit)="saveEditRecord()" (submit)="$event.preventDefault()" class="flex-1 overflow-y-auto space-y-3.5 pr-0.5 min-h-0">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               
               <!-- English Name -->
@@ -978,26 +978,26 @@
         
         <!-- Search and Filter Bar -->
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-          <div class="flex items-center space-x-2">
+          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <input type="text" [(ngModel)]="logSearchTerm" (keyup.enter)="loadLogs()"
                    placeholder="Search user queries..."
-                   class="px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none w-60">
+                   class="px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none w-full sm:w-60">
             <select [(ngModel)]="logIntentFilter" (change)="loadLogs()"
-                    class="px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none bg-white">
+                    class="px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none bg-white flex-1 sm:flex-initial min-w-[130px]">
               <option value="">All Intents</option>
               <option value="geographic_query">Geographic Query</option>
               <option value="capability_query">Capability Query</option>
               <option value="out_of_scope">Out of Scope (Helpline)</option>
             </select>
-            <button (click)="loadLogs()" class="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">
+            <button (click)="loadLogs()" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold shrink-0 cursor-pointer">
               Filter
             </button>
           </div>
 
-          <div class="flex items-center space-x-2">
+          <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2">
             <span class="text-xs text-slate-400 font-medium">Showing latest {{ chatLogs.length }} interactions</span>
             <button type="button" (click)="exportExcelReport('logs')" [disabled]="isExporting"
-                    class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs transition-all flex items-center space-x-1 disabled:opacity-50 cursor-pointer">
+                    class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs transition-all flex items-center space-x-1 disabled:opacity-50 cursor-pointer shrink-0">
               <span>📊</span>
               <span>Export Excel</span>
             </button>
@@ -1059,32 +1059,32 @@
              (click)="$event.stopPropagation()">
           
           <!-- Modal Header -->
-          <div class="px-6 py-4.5 bg-gradient-to-r from-slate-900 via-slate-800 to-orange-950 text-white flex items-center justify-between border-b border-slate-700">
-            <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 rounded-2xl bg-orange-600/30 border border-orange-400/40 flex items-center justify-center text-lg shadow-inner">
+          <div class="px-4 sm:px-6 py-3.5 sm:py-4 bg-gradient-to-r from-slate-900 via-slate-800 to-orange-950 text-white flex items-start sm:items-center justify-between gap-2 border-b border-slate-700">
+            <div class="flex items-start sm:items-center gap-2.5 sm:gap-3 min-w-0">
+              <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-orange-600/30 border border-orange-400/40 flex items-center justify-center text-base sm:text-lg shadow-inner shrink-0">
                 ⚡
               </div>
-              <div>
-                <div class="flex items-center space-x-2">
-                  <h3 class="font-bold text-base text-white">Full-Stack Code Execution Flow & Latency Breakdown</h3>
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-white/10 text-orange-200 border border-white/20">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                  <h3 class="font-bold text-sm sm:text-base text-white leading-tight">Full-Stack Code Execution Flow & Latency Breakdown</h3>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-white/10 text-orange-200 border border-white/20 shrink-0">
                     Log #{{ selectedFlowLog.id }}
                   </span>
                 </div>
-                <p class="text-xs text-slate-300">
+                <p class="text-[11px] sm:text-xs text-slate-300 mt-0.5">
                   Granular pipeline latency across Python Gateway, PostgreSQL / Vector RAG, and Cloud LLM Synthesis
                 </p>
               </div>
             </div>
 
             <button (click)="closeFlowModal()"
-                    class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer">
+                    class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
           </div>
 
           <!-- Modal Scrollable Content -->
-          <div class="flex-1 overflow-y-auto p-6 space-y-6 text-slate-800 leading-relaxed text-xs">
+          <div class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 text-slate-800 leading-relaxed text-xs">
             
             <!-- Query & Overview Card -->
             <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">

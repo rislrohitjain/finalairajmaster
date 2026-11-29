@@ -79,8 +79,10 @@ app.post("/admin/login")(admin_login)
 @app.middleware("http")
 async def spa_and_assets_middleware(request: Request, call_next):
     path = request.url.path.lstrip("/")
-    # Never intercept backend routes
-    if path.startswith("api/") or path in ("docs", "openapi.json", "health", "redoc", "chat", "ingest", "admin/login"):
+    # Never intercept backend API/docs/POST routes (GET /admin/login serves the Angular SPA)
+    if path.startswith("api/") or path in ("docs", "openapi.json", "health", "redoc"):
+        return await call_next(request)
+    if request.method != "GET" and path in ("chat", "ingest", "admin/login"):
         return await call_next(request)
 
     # Check if this is an asset file in the built frontend
@@ -94,7 +96,14 @@ async def spa_and_assets_middleware(request: Request, call_next):
         if "text/html" in accept and (path == "" or path.startswith("admin") or path.startswith("voice")):
             index_path = os.path.join(frontend_dist, "index.html")
             if os.path.isfile(index_path):
-                return FileResponse(index_path)
+                return FileResponse(
+                    index_path,
+                    headers={
+                        "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+                        "Pragma": "no-cache",
+                        "Expires": "0",
+                    },
+                )
 
     return await call_next(request)
 

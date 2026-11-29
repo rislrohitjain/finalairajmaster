@@ -20,6 +20,9 @@ export class VoiceService {
   private audioLevelSubject = new BehaviorSubject<number>(0);
   public audioLevel$: Observable<number> = this.audioLevelSubject.asObservable();
 
+  private micNoticeSubject = new BehaviorSubject<string>('');
+  public micNotice$: Observable<string> = this.micNoticeSubject.asObservable();
+
   private recognition: any = null;
   private currentLanguage: VoiceLanguage = 'hinglish';
   private availableVoices: SpeechSynthesisVoice[] = [];
@@ -29,6 +32,9 @@ export class VoiceService {
   private continuousMode: boolean = true;
   private audioInterval: any = null;
   private activeUtterance: SpeechSynthesisUtterance | null = null;
+  private utteranceToken: number = 0;
+  private speechWatchdog: any = null;
+  private speechKeepAlive: any = null;
 
   constructor(private zone: NgZone) {
     this.initSpeechRecognition();
@@ -211,8 +217,16 @@ export class VoiceService {
       : 'Indian Female (Neerja/English-IN)';
   }
 
+  public isSpeechRecognitionSupported(): boolean {
+    return this.recognition !== null;
+  }
+
+  public clearMicNotice(): void {
+    this.micNoticeSubject.next('');
+  }
+
   public startListening(): Promise<string> {
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve) => {
       if (this.isMicMuted) {
         this.stateSubject.next('idle');
         return resolve('');
@@ -223,7 +237,10 @@ export class VoiceService {
 
       if (!this.recognition) {
         console.warn('Speech recognition not available.');
-        this.stateSubject.next('idle');
+        this.zone.run(() => {
+          this.micNoticeSubject.next('Voice microphone input is unsupported in this browser. Type your question or tap a chip below to hear audio!');
+          this.stateSubject.next('idle');
+        });
         return resolve('');
       }
 
@@ -236,6 +253,7 @@ export class VoiceService {
         this.stopAudioLevelSimulation();
         const trimmed = (result || lastCapturedText).trim();
         if (trimmed) {
+          this.micNoticeSubject.next('');
           this.stateSubject.next('thinking');
           resolve(trimmed);
         } else {
@@ -270,6 +288,13 @@ export class VoiceService {
           if (err.error === 'no-speech' || err.error === 'aborted') {
             finishWith(lastCapturedText);
           } else {
+            if (err.error === 'not-allowed' || err.error === 'service-not-allowed') {
+              this.micNoticeSubject.next('Microphone permission blocked. Allow mic access or type below to get spoken audio answers.');
+            } else if (err.error === 'audio-capture') {
+              this.micNoticeSubject.next('No microphone device detected. Use the keyboard input or tap any topic below to hear audio.');
+            } else if (err.error === 'network') {
+              this.micNoticeSubject.next('Speech recognition network unreachable. Use the keyboard input below for instant spoken answers.');
+            }
             this.stateSubject.next('idle');
             if (!resolved) {
               resolved = true;
@@ -287,6 +312,7 @@ export class VoiceService {
 
       try {
         this.recognition.start();
+        this.micNoticeSubject.next('');
         this.stateSubject.next('listening');
         this.startAudioLevelSimulation();
       } catch (e) {
@@ -361,26 +387,38 @@ export class VoiceService {
     utterance.pitch = 1.08;
     utterance.rate = 0.98;
 
+    const myToken = this.utteranceToken;
     let finished = false;
-    const finishSpeech = () => {
-      if (finished) return;
+    const clearSpeechTimers = () => {
+      if (this.speechWatchdog) {
+        clearTimeout(this.speechWatchdog);
+        this.speechWatchdog = null;
+      }
+      if (this.speechKeepAlive) {
+        clearInterval(this.speechKeepAlive);
+        this.speechKeepAlive = null;
+      }
+    };
+
+    const finishSpeech = (cancelledByUser: boolean = false) => {
+      if (finished || myToken !== this.utteranceToken) return;
       finished = true;
-      if (speechWatchdog) clearTimeout(speechWatchdog);
+      clearSpeechTimers();
       this.zone.run(() => {
         this.stopAudioLevelSimulation();
         this.stateSubject.next('idle');
         this.activeUtterance = null;
-        if (onComplete) onComplete();
+        if (!cancelledByUser && onComplete) onComplete();
       });
     };
 
-    utterance.onend = finishSpeech;
+    utterance.onend = () => finishSpeech(false);
     utterance.onerror = (e) => {
       console.warn('Speech synthesis utterance error:', e);
-      finishSpeech();
+      finishSpeech(false);
     };
 
-    // Chrome audio engine workaround: resume if paused and set safety watchdog
+    // Chrome audio engine workaround: resume if paused and set keepalive + safety watchdog
     try {
       if (window.speechSynthesis.paused) {
         window.speechSynthesis.resume();
@@ -388,21 +426,46 @@ export class VoiceService {
       window.speechSynthesis.speak(utterance);
     } catch (e) {
       console.warn('window.speechSynthesis.speak exception:', e);
-      finishSpeech();
+      finishSpeech(false);
       return;
     }
 
-    // Safety watchdog: estimated duration based on text length (approx 15 chars/sec) + 4s buffer
-    const maxDurationMs = Math.max(5000, Math.min(30000, (cleanText.length / 15) * 1000 + 4000));
-    const speechWatchdog = setTimeout(() => {
-      if (!finished && this.stateSubject.value === 'speaking') {
-        console.warn('SpeechSynthesis watchdog triggered.');
-        finishSpeech();
-      }
-    }, maxDurationMs);
+    if (!finished && myToken === this.utteranceToken) {
+      // Prevent Chrome 15-second SpeechSynthesis stall on longer regional answers
+      this.speechKeepAlive = setInterval(() => {
+        if (finished || myToken !== this.utteranceToken || typeof window === 'undefined' || !window.speechSynthesis) {
+          clearSpeechTimers();
+          return;
+        }
+        if (window.speechSynthesis.speaking && !window.speechSynthesis.paused) {
+          try {
+            window.speechSynthesis.pause();
+            window.speechSynthesis.resume();
+          } catch {}
+        }
+      }, 10000);
+
+      // Safety watchdog: estimated duration based on text length (approx 12 chars/sec) + 5s buffer
+      const maxDurationMs = Math.max(6000, Math.min(45000, (cleanText.length / 12) * 1000 + 5000));
+      this.speechWatchdog = setTimeout(() => {
+        if (!finished && myToken === this.utteranceToken && this.stateSubject.value === 'speaking') {
+          console.warn('SpeechSynthesis watchdog triggered.');
+          finishSpeech(false);
+        }
+      }, maxDurationMs);
+    }
   }
 
   public stopSpeaking(): void {
+    this.utteranceToken++;
+    if (this.speechWatchdog) {
+      clearTimeout(this.speechWatchdog);
+      this.speechWatchdog = null;
+    }
+    if (this.speechKeepAlive) {
+      clearInterval(this.speechKeepAlive);
+      this.speechKeepAlive = null;
+    }
     if (typeof window !== 'undefined' && window.speechSynthesis) {
       window.speechSynthesis.cancel();
     }
@@ -475,11 +538,17 @@ export class VoiceService {
 
     let text = raw;
 
-    // 1. Remove markdown code blocks and HTML tags
+    // 1. Remove markdown code blocks, markdown links (keep label), raw URLs, and HTML tags
     text = text.replace(/```[\s\S]*?```/g, '');
+    text = text.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+    text = text.replace(/https?:\/\/\S+/g, '');
     text = text.replace(/<[^>]*>/g, '');
 
-    // 2. Remove markdown bold/italics markers
+    // 2. Clean markdown tables (drop |---|---| separator lines and turn pipes into pauses)
+    text = text.replace(/^\s*\|?[\s:\-]+\|[\s:\-\|]*$/gm, '');
+    text = text.replace(/\|+/g, ', ');
+
+    // 3. Remove markdown bold/italics markers
     text = text.replace(/\*\*/g, '');
     text = text.replace(/[*_~`]/g, '');
 

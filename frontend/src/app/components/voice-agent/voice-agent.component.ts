@@ -50,6 +50,7 @@ export class VoiceAgentComponent implements OnInit, OnDestroy {
   isContinuousMode: boolean = true;
   showTextInput: boolean = false;
   manualQueryInput: string = '';
+  micNotice: string = '';
 
   // Quick Suggestion Chips
   suggestedVoiceQuestions = [
@@ -62,6 +63,8 @@ export class VoiceAgentComponent implements OnInit, OnDestroy {
   ];
 
   private subscriptions: Subscription[] = [];
+  private destroyed: boolean = false;
+  private pendingTimers: any[] = [];
   private sessionId: string = 'jain-voice-' + Math.random().toString(36).substring(2, 9);
   private conversationHistory: Array<{ sender: 'user' | 'agent', text: string }> = [];
 
@@ -78,11 +81,7 @@ export class VoiceAgentComponent implements OnInit, OnDestroy {
     this.voiceService.stopListening();
     this.voiceService.stopSpeaking();
     this.close.emit();
-    if (this.auth.isLoggedIn()) {
-      this.router.navigate(['/admin/dashboard']);
-    } else {
-      this.router.navigate(['/']);
-    }
+    this.router.navigate(['/']);
   }
 
   ngOnInit(): void {
@@ -114,23 +113,53 @@ export class VoiceAgentComponent implements OnInit, OnDestroy {
       this.voiceService.audioLevel$.subscribe((level) => {
         this.audioLevel = level;
         this.cdr.detectChanges();
+      }),
+      this.voiceService.micNotice$.subscribe((notice) => {
+        this.micNotice = notice;
+        if (notice) {
+          this.showTextInput = true;
+        }
+        this.cdr.detectChanges();
       })
     );
 
+    if (!this.voiceService.isSpeechRecognitionSupported()) {
+      this.showTextInput = true;
+    }
+
     // Initial greeting in authentic Indian female voice
-    setTimeout(() => {
-      this.playInitialGreeting();
+    const t = setTimeout(() => {
+      if (!this.destroyed) {
+        this.playInitialGreeting();
+      }
     }, 600);
+    this.pendingTimers.push(t);
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
+    this.pendingTimers.forEach(t => clearTimeout(t));
+    this.pendingTimers = [];
     this.voiceService.stopListening();
     this.voiceService.stopSpeaking();
     this.subscriptions.forEach(sub => sub.unsubscribe());
   }
 
+  private scheduleAutoListen(delayMs: number = 500): void {
+    if (this.destroyed || !this.isContinuousMode || this.isMicMuted || !this.voiceService.isSpeechRecognitionSupported()) {
+      return;
+    }
+    const t = setTimeout(() => {
+      if (!this.destroyed && this.isContinuousMode && !this.isMicMuted) {
+        this.triggerListening();
+      }
+    }, delayMs);
+    this.pendingTimers.push(t);
+  }
+
   // --- Initial Voice Greeting ---
   private playInitialGreeting(): void {
+    if (this.destroyed) return;
     let greetingText = '';
     if (this.currentLanguage === 'hi') {
       greetingText = 'नमस्ते! मैं राजस्थान एडमिनिस्ट्रेटिव मास्टर AI शोकेस की वॉयस असिस्टेंट हूँ। आप राजस्थान के किसी भी संभाग, जिले, तहसील या गांव के बारे में पूछ सकते हैं।';
@@ -140,12 +169,10 @@ export class VoiceAgentComponent implements OnInit, OnDestroy {
       greetingText = 'Namaste! I am your voice assistant for the Rajasthan AI and LLM Architecture Showcase. Feel free to ask about any division, district, tehsil, or village.';
     }
 
+    this.agentFullResponse = greetingText;
     this.agentSpokenText = greetingText;
     this.voiceService.speak(greetingText, () => {
-      // If continuous mode is enabled, start listening after greeting!
-      if (this.isContinuousMode && !this.isMicMuted) {
-        setTimeout(() => this.triggerListening(), 500);
-      }
+      this.scheduleAutoListen(500);
     });
   }
 
@@ -162,17 +189,19 @@ export class VoiceAgentComponent implements OnInit, OnDestroy {
     else msg = 'Indian English selected. I will now respond in Indian English.';
 
     this.voiceService.speak(msg, () => {
-      if (this.isContinuousMode && !this.isMicMuted) {
-        this.triggerListening();
-      }
+      this.scheduleAutoListen(350);
     });
   }
 
   // --- Conversational Flow ---
   public toggleOrbAction(): void {
+    if (this.voiceState === 'thinking') {
+      return;
+    }
+
     if (this.voiceState === 'speaking') {
       this.voiceService.stopSpeaking();
-      if (!this.isMicMuted) {
+      if (!this.isMicMuted && this.voiceService.isSpeechRecognitionSupported()) {
         this.triggerListening();
       }
       return;
@@ -185,6 +214,14 @@ export class VoiceAgentComponent implements OnInit, OnDestroy {
 
     // Otherwise start listening
     this.triggerListening();
+  }
+
+  public replayLastResponse(): void {
+    const text = (this.agentFullResponse || this.agentSpokenText || '').trim();
+    if (!text) return;
+    this.voiceService.speak(text, () => {
+      this.scheduleAutoListen(600);
+    });
   }
 
   public triggerListening(): void {
@@ -233,17 +270,14 @@ export class VoiceAgentComponent implements OnInit, OnDestroy {
         this.cdr.detectChanges();
 
         this.voiceService.speak(this.agentFullResponse, () => {
-          if (this.isContinuousMode && !this.isMicMuted) {
-            setTimeout(() => {
-              this.triggerListening();
-            }, 800);
-          }
+          this.scheduleAutoListen(800);
         });
       },
       () => {
         // Fallback to non-streaming POST /api/chat
         this.chatService.sendMessage(this.sessionId, query, this.currentLanguage).subscribe({
           next: (res) => {
+            if (this.destroyed) return;
             this.isResponseStreaming = false;
             this.agentFullResponse = res.response;
             this.agentSpokenText = (res.response || '').replace(/\*\*/g, '');
@@ -258,11 +292,7 @@ export class VoiceAgentComponent implements OnInit, OnDestroy {
             this.cdr.detectChanges();
 
             this.voiceService.speak(res.response, () => {
-              if (this.isContinuousMode && !this.isMicMuted) {
-                setTimeout(() => {
-                  this.triggerListening();
-                }, 800);
-              }
+              this.scheduleAutoListen(800);
             });
           },
           error: () => {

@@ -25,11 +25,7 @@ export class AdminLoginComponent implements OnInit {
 
   onBrandClick(event?: Event): void {
     if (event) event.preventDefault();
-    if (this.auth.isLoggedIn()) {
-      this.router.navigate(['/admin/dashboard']);
-    } else {
-      this.router.navigate(['/']);
-    }
+    this.router.navigate(['/']);
   }
 
   ngOnInit(): void {
