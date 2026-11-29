@@ -388,6 +388,34 @@
           </button>
         </div>
 
+        <!-- Font Size Stepper (- / +) -->
+        <div class="flex items-center bg-white p-0.5 rounded-xl border border-slate-300 shadow-2xs shrink-0"
+             role="group" aria-label="Chat Font Size Controls">
+          <button type="button"
+                  (click)="decreaseFontSize()"
+                  [disabled]="chatFontSize <= minChatFontSize"
+                  data-testid="font-decrease-btn"
+                  title="Decrease Chat Font Size"
+                  class="px-2 py-0.5 sm:py-1 text-[11px] font-extrabold rounded-lg text-slate-700 hover:bg-orange-50 hover:text-orange-700 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer whitespace-nowrap">
+            A−
+          </button>
+          <button type="button"
+                  (click)="resetFontSize()"
+                  data-testid="font-size-value"
+                  title="Reset Chat Font Size to 14px"
+                  class="px-1.5 py-0.5 text-[10px] font-mono font-bold text-slate-600 hover:text-orange-700 cursor-pointer whitespace-nowrap">
+            {{ chatFontSize }}px
+          </button>
+          <button type="button"
+                  (click)="increaseFontSize()"
+                  [disabled]="chatFontSize >= maxChatFontSize"
+                  data-testid="font-increase-btn"
+                  title="Increase Chat Font Size"
+                  class="px-2 py-0.5 sm:py-1 text-[11px] font-extrabold rounded-lg text-slate-700 hover:bg-orange-50 hover:text-orange-700 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer whitespace-nowrap">
+            A+
+          </button>
+        </div>
+
         <!-- WhatsApp-Style Privacy Shield + Timer -->
         <div class="flex items-center rounded-xl border border-slate-300 bg-white shadow-2xs overflow-hidden shrink-0">
           <button type="button" (click)="toggleChatPrivacy()"
@@ -584,13 +612,14 @@
       <div #scrollContainer
            (scroll)="onChatScroll()"
            (wheel)="onChatWheel($event)"
+           [style.--chat-font-size]="chatFontSize + 'px'"
            [class.blur-md]="isChatHidden" [class.pointer-events-none]="isChatHidden" [class.select-none]="isChatHidden"
            class="chat-scroll-area flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-6 space-y-3.5 sm:space-y-4 transition-all duration-200">
       <div *ngFor="let msg of messages" class="flex flex-col" [class.items-end]="msg.sender === 'user'" [class.items-start]="msg.sender === 'assistant'">
         
         <!-- User Message Bubble -->
         <div *ngIf="msg.sender === 'user'" class="max-w-[85%] sm:max-w-xl bg-gradient-to-r from-orange-600 to-amber-600 text-white p-3.5 rounded-2xl rounded-tr-sm shadow-md text-sm leading-relaxed">
-          <p class="whitespace-pre-wrap">{{ msg.text }}</p>
+          <p class="whitespace-pre-wrap chat-user-msg-text">{{ msg.text }}</p>
           <div class="text-[10px] text-orange-200 text-right mt-1 font-medium">
             {{ msg.timestamp | date:'shortTime' }}
           </div>

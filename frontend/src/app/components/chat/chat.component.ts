@@ -47,6 +47,49 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
     this.selectedLanguage = lang;
   }
 
+  // Chat Font Size Controls (- / + persisted)
+  chatFontSize: number = 14;
+  readonly minChatFontSize: number = 12;
+  readonly maxChatFontSize: number = 22;
+
+  private initFontSize(): void {
+    try {
+      if (typeof window !== 'undefined') {
+        const saved = Number(localStorage.getItem('rajmaster_chat_font_size'));
+        if (!Number.isNaN(saved) && saved >= this.minChatFontSize && saved <= this.maxChatFontSize) {
+          this.chatFontSize = saved;
+        }
+      }
+    } catch {}
+  }
+
+  decreaseFontSize(): void {
+    if (this.chatFontSize > this.minChatFontSize) {
+      this.chatFontSize -= 1;
+      this.saveFontSize();
+    }
+  }
+
+  increaseFontSize(): void {
+    if (this.chatFontSize < this.maxChatFontSize) {
+      this.chatFontSize += 1;
+      this.saveFontSize();
+    }
+  }
+
+  resetFontSize(): void {
+    this.chatFontSize = 14;
+    this.saveFontSize();
+  }
+
+  private saveFontSize(): void {
+    try {
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('rajmaster_chat_font_size', String(this.chatFontSize));
+      }
+    } catch {}
+  }
+
   // Jain Live Voice Agent Full Screen State
   isVoiceAgentOpen: boolean = false;
 
@@ -481,6 +524,7 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
   }
 
   ngOnInit(): void {
+    this.initFontSize();
     this.initInactivityTimer();
     this.loadCapabilities();
     this.loadMcpStatus();

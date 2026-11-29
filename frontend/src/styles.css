@@ -43,3 +43,24 @@
 .markdown-body strong {
   @apply text-slate-900 font-semibold;
 }
+
+/* Dynamic Chat Font Size Scaling (- / + controls, including [innerHTML] markdown nodes) */
+.chat-scroll-area .chat-user-msg-text,
+.chat-scroll-area .markdown-preview,
+.chat-scroll-area .markdown-preview p,
+.chat-scroll-area .markdown-preview div > span:not(.w-4) {
+  font-size: var(--chat-font-size, 14px);
+  line-height: 1.6;
+}
+
+.chat-scroll-area .markdown-preview code {
+  font-size: max(11px, calc(var(--chat-font-size, 14px) - 2px));
+}
+
+.chat-scroll-area .markdown-preview h3 {
+  font-size: calc(var(--chat-font-size, 14px) + 2px);
+}
+
+.chat-scroll-area .markdown-preview h4 {
+  font-size: var(--chat-font-size, 14px);
+}
