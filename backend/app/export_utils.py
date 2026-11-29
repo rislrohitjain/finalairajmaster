@@ -846,7 +846,10 @@ def _build_simple_fallback_pdf(session_id: str, messages: List[Dict[str, Any]], 
         return buf.getvalue()
 
 
-class _ChatPDF(FPDF):
+_FPDFBase = FPDF if HAS_FPDF and FPDF is not None else object
+
+
+class _ChatPDF(_FPDFBase):
     def __init__(self, session_id: str, support_phone: str, main_font: str, is_unicode: bool):
         super().__init__(orientation="P", unit="mm", format="A4")
         self.session_id = session_id
