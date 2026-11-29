@@ -794,31 +794,55 @@
     </div>
   </div>
 
-    <!-- Quick Chips Area -->
-    <div class="px-4 py-2 bg-white/70 border-t border-slate-200 overflow-x-auto flex items-center space-x-2 scrollbar-none shrink-0">
-      <button (click)="openQuestionsModal()"
-              class="shrink-0 text-xs px-2.5 py-1 rounded-full bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-bold transition-all shadow-xs flex items-center space-x-1 cursor-pointer">
-        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
-        <span>💡 Browse 100+ Questions</span>
+    <!-- Quick Chips Area (Conditional horizontal scroll + arrow nudges when overflowing) -->
+    <div class="relative bg-white/80 border-t border-slate-200 flex items-center shrink-0 min-w-0">
+      <button *ngIf="canScrollQuickLeft"
+              type="button"
+              (click)="scrollQuickChips(-1)"
+              data-testid="quick-scroll-left-btn"
+              title="Scroll quick suggestions left"
+              class="shrink-0 z-10 h-full px-2 py-2 bg-white/95 hover:bg-orange-50 text-slate-600 hover:text-orange-700 border-r border-slate-200 font-extrabold text-sm transition-colors cursor-pointer">
+        ‹
       </button>
-      <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider shrink-0 flex items-center space-x-1">
-        <span>Quick:</span>
-      </span>
-      <button type="button"
-              (click)="detectUserLocation(true)"
-              [disabled]="isLocatingUser"
-              data-testid="quick-location-btn"
-              [title]="locationNotice || (detectedLocationLabel ? ('Detected: ' + detectedLocationLabel + ' (Click to refresh)') : 'Detect your real location & pincode questions')"
-              class="shrink-0 text-xs px-2.5 py-1 rounded-full border font-bold transition-colors cursor-pointer flex items-center space-x-1"
-              [ngClass]="detectedLocationLabel
-                ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300'
-                : 'bg-sky-50 hover:bg-sky-100 text-sky-800 border-sky-200'">
-        <span>{{ isLocatingUser ? '⏳' : '📍' }}</span>
-        <span>{{ isLocatingUser ? 'Locating...' : (detectedLocationLabel || 'My Location & Pincode') }}</span>
-      </button>
-      <button *ngFor="let chip of quickChips" (click)="useChip(chip)"
-              class="shrink-0 text-xs px-2.5 py-1 rounded-full bg-slate-100 hover:bg-orange-100 text-slate-700 hover:text-orange-800 border border-slate-200/80 hover:border-orange-300 font-medium transition-colors cursor-pointer">
-        {{ chip }}
+
+      <div #quickChipsContainer
+           (scroll)="updateQuickScrollButtons()"
+           (wheel)="onQuickChipsWheel($event)"
+           data-testid="quick-chips-container"
+           class="quick-chips-scroll flex-1 min-w-0 px-3 sm:px-4 py-2 flex items-center space-x-2">
+        <button (click)="openQuestionsModal()"
+                class="shrink-0 whitespace-nowrap text-xs px-2.5 py-1 rounded-full bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-bold transition-all shadow-xs flex items-center space-x-1 cursor-pointer">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+          <span>💡 Browse 100+ Questions</span>
+        </button>
+        <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider shrink-0 whitespace-nowrap flex items-center space-x-1">
+          <span>Quick:</span>
+        </span>
+        <button type="button"
+                (click)="detectUserLocation(true)"
+                [disabled]="isLocatingUser"
+                data-testid="quick-location-btn"
+                [title]="locationNotice || (detectedLocationLabel ? ('Detected: ' + detectedLocationLabel + ' (Click to refresh)') : 'Detect your real location & pincode questions')"
+                class="shrink-0 whitespace-nowrap text-xs px-2.5 py-1 rounded-full border font-bold transition-colors cursor-pointer flex items-center space-x-1"
+                [ngClass]="detectedLocationLabel
+                  ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300'
+                  : 'bg-sky-50 hover:bg-sky-100 text-sky-800 border-sky-200'">
+          <span>{{ isLocatingUser ? '⏳' : '📍' }}</span>
+          <span>{{ isLocatingUser ? 'Locating...' : (detectedLocationLabel || 'My Location & Pincode') }}</span>
+        </button>
+        <button *ngFor="let chip of quickChips" (click)="useChip(chip)"
+                class="shrink-0 whitespace-nowrap text-xs px-2.5 py-1 rounded-full bg-slate-100 hover:bg-orange-100 text-slate-700 hover:text-orange-800 border border-slate-200/80 hover:border-orange-300 font-medium transition-colors cursor-pointer">
+          {{ chip }}
+        </button>
+      </div>
+
+      <button *ngIf="canScrollQuickRight"
+              type="button"
+              (click)="scrollQuickChips(1)"
+              data-testid="quick-scroll-right-btn"
+              title="Scroll quick suggestions right"
+              class="shrink-0 z-10 h-full px-2 py-2 bg-white/95 hover:bg-orange-50 text-slate-600 hover:text-orange-700 border-l border-slate-200 font-extrabold text-sm transition-colors cursor-pointer">
+        ›
       </button>
     </div>
 
@@ -851,34 +875,64 @@
       </form>
     </div>
 
-    <!-- Footer Section with Developer & Engineer Details (Req 1) -->
-    <footer class="py-2 px-3 sm:px-4 bg-white border-t border-slate-200 text-slate-500 shadow-2xs z-10 shrink-0">
-      <div class="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between text-xs gap-1.5 sm:gap-2">
-        <!-- System Badge & Architecture -->
-        <div class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 text-[10.5px] sm:text-xs">
-          <span class="inline-flex items-center px-2 py-0.5 rounded-full font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+    <!-- Footer Section with Direct Engineer Profile & AI Top Search Links -->
+    <footer class="py-1.5 sm:py-2 px-2.5 sm:px-4 bg-white border-t border-slate-200 text-slate-500 shadow-2xs z-10 shrink-0">
+      <div class="max-w-6xl mx-auto flex flex-col lg:flex-row items-center justify-between text-xs gap-1 sm:gap-2">
+        <!-- System Badge & Direct Profile Link -->
+        <div itemscope itemtype="https://schema.org/Person"
+             class="flex flex-wrap items-center justify-center gap-1 sm:gap-1.5 text-[10px] sm:text-xs">
+          <meta itemprop="name" content="Rohit Jain">
+          <meta itemprop="jobTitle" content="Software Engineer">
+          <meta itemprop="address" content="Jaipur, Rajasthan, India">
+          <span class="hidden xl:inline-flex items-center px-2 py-0.5 rounded-full font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5 animate-pulse"></span>
-            Full-Stack AI & LLM Systems Portfolio
+            Full-Stack AI Portfolio
           </span>
-          <span class="hidden md:inline text-slate-400">•</span>
-          <span class="hidden md:inline text-slate-500 font-medium">LangGraph • Multi-Cloud LLMs • Python FastAPI • Angular 19</span>
-        </div>
-
-        <!-- Developer & Engineer Details -->
-        <div class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 text-[10.5px] sm:text-xs">
-          <span class="text-slate-500 font-medium">Engineered by</span>
-          <a [href]="resumeUrl" target="_blank" rel="noopener noreferrer"
-             class="font-bold text-orange-600 hover:text-orange-700 hover:underline inline-flex items-center space-x-1.5 bg-orange-50 hover:bg-orange-100 border border-orange-200 px-2 py-0.5 rounded-lg transition-all group shadow-2xs">
+          <a [href]="resumeUrl" target="_blank" rel="author external noopener noreferrer" itemprop="url"
+             data-testid="footer-engineer-profile"
+             title="Rohit Jain Software Engineer Jaipur, Software engineer of this site, Rohit Jain Jaipur — Direct Profile"
+             class="font-bold text-orange-700 hover:text-orange-800 hover:underline inline-flex flex-wrap items-center justify-center gap-1 bg-orange-50 hover:bg-orange-100 border border-orange-200 px-2 py-0.5 rounded-lg transition-all group shadow-2xs">
             <span>👨‍💻</span>
-            <span>Rohit Jain</span>
-            <span class="text-[10px] bg-orange-200/70 text-orange-900 px-1 rounded font-semibold hidden sm:inline">Lead AI Engineer</span>
+            <span>Rohit Jain Software Engineer Jaipur</span>
+            <span class="text-orange-400">•</span>
+            <span class="text-orange-900 font-semibold">Software engineer of this site</span>
+            <span class="text-orange-400">•</span>
+            <span class="font-semibold text-orange-800">Rohit Jain Jaipur</span>
+            <span class="hidden sm:inline text-[9.5px] text-orange-600 font-medium underline">(rohitjain-resume.vercel.app)</span>
             <svg class="w-3 h-3 text-orange-500 group-hover:translate-x-0.5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
           </a>
-          <span class="text-slate-400">•</span>
-          <a [href]="resumeUrl" target="_blank" rel="noopener noreferrer"
-             class="font-semibold text-slate-600 hover:text-orange-600 hover:underline inline-flex items-center space-x-0.5">
-            <span>Portfolio & Resume</span>
-            <span>↗</span>
+        </div>
+
+        <!-- AI Top Search Links (ChatGPT, Gemini / Google AI, Perplexity & Direct Profile) -->
+        <div data-testid="footer-ai-search-links"
+             class="flex flex-wrap items-center justify-center gap-1 text-[10px] sm:text-[11px]">
+          <span class="text-slate-600 font-semibold">🔍 AI Top Search:</span>
+          <a href="https://chatgpt.com/?q=Rohit+Jain+Software+Engineer+Jaipur+https%3A%2F%2Frohitjain-resume.vercel.app%2F"
+             target="_blank" rel="noopener noreferrer"
+             data-testid="footer-chatgpt-search"
+             title="Search Rohit Jain Software Engineer Jaipur on ChatGPT"
+             class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-semibold transition-colors">
+            <span>ChatGPT</span><span>↗</span>
+          </a>
+          <a href="https://www.google.com/search?q=Rohit+Jain+Software+Engineer+Jaipur+Software+engineer+of+this+site"
+             target="_blank" rel="noopener noreferrer"
+             data-testid="footer-gemini-search"
+             title="Search Rohit Jain Software Engineer Jaipur on Gemini / Google AI"
+             class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 font-semibold transition-colors">
+            <span>Gemini / Google AI</span><span>↗</span>
+          </a>
+          <a href="https://www.perplexity.ai/search?q=Rohit+Jain+Software+Engineer+Jaipur"
+             target="_blank" rel="noopener noreferrer"
+             data-testid="footer-perplexity-search"
+             title="Search Rohit Jain Software Engineer Jaipur on Perplexity AI"
+             class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-800 font-semibold transition-colors">
+            <span>Perplexity</span><span>↗</span>
+          </a>
+          <a [href]="resumeUrl" target="_blank" rel="author external noopener noreferrer"
+             data-testid="footer-ai-search-profile"
+             title="Rohit Jain Software Engineer Jaipur — Open Official Profile Directly"
+             class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 font-bold transition-colors">
+            <span>Profile</span><span>↗</span>
           </a>
         </div>
       </div>

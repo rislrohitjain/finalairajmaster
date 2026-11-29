@@ -24,6 +24,32 @@
   border-radius: 9999px;
 }
 
+.quick-chips-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  touch-action: pan-x;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.quick-chips-scroll::-webkit-scrollbar {
+  height: 5px;
+}
+
+.quick-chips-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.quick-chips-scroll::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+
+.quick-chips-scroll::-webkit-scrollbar-thumb:hover {
+  background: #fb923c;
+}
+
 .scrollbar-none::-webkit-scrollbar {
   display: none;
 }

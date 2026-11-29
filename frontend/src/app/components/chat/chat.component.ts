@@ -17,6 +17,10 @@ import { VoiceAgentComponent } from '../voice-agent/voice-agent.component';
 })
 export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
   @ViewChild('scrollContainer') private scrollContainer!: ElementRef;
+  @ViewChild('quickChipsContainer') private quickChipsContainer!: ElementRef;
+
+  canScrollQuickLeft: boolean = false;
+  canScrollQuickRight: boolean = false;
 
   sessionId: string = 'session-' + Math.random().toString(36).substring(2, 9);
   messages: ChatMessage[] = [];
@@ -1107,6 +1111,16 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
       this.pendingScrollToBottom = false;
       this.scrollToBottom();
     }
+    try {
+      const el = this.quickChipsContainer?.nativeElement;
+      if (el) {
+        const key = `${el.scrollWidth}:${el.clientWidth}:${el.scrollLeft}`;
+        if (key !== this.lastQuickScrollMetric) {
+          this.lastQuickScrollMetric = key;
+          Promise.resolve().then(() => this.updateQuickScrollButtons());
+        }
+      }
+    } catch {}
   }
 
   loadCapabilities(): void {
@@ -1523,6 +1537,42 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
     a.click();
     document.body.removeChild(a);
     window.URL.revokeObjectURL(url);
+  }
+
+  onQuickChipsWheel(event: WheelEvent): void {
+    try {
+      const el = this.quickChipsContainer?.nativeElement;
+      if (!el || el.scrollWidth <= el.clientWidth) return;
+      if (Math.abs(event.deltaY) >= Math.abs(event.deltaX) && event.deltaY !== 0) {
+        event.preventDefault();
+        el.scrollLeft += event.deltaY;
+        this.updateQuickScrollButtons();
+      }
+    } catch (err) {}
+  }
+
+  scrollQuickChips(direction: -1 | 1): void {
+    try {
+      const el = this.quickChipsContainer?.nativeElement;
+      if (!el) return;
+      el.scrollBy({ left: direction * 240, behavior: 'smooth' });
+      setTimeout(() => this.updateQuickScrollButtons(), 250);
+    } catch (err) {}
+  }
+
+  private lastQuickScrollMetric: string = '';
+
+  updateQuickScrollButtons(): void {
+    try {
+      const el = this.quickChipsContainer?.nativeElement;
+      if (!el) return;
+      const canLeft = el.scrollLeft > 4;
+      const canRight = el.scrollWidth - el.clientWidth - el.scrollLeft > 4;
+      if (canLeft !== this.canScrollQuickLeft || canRight !== this.canScrollQuickRight) {
+        this.canScrollQuickLeft = canLeft;
+        this.canScrollQuickRight = canRight;
+      }
+    } catch (err) {}
   }
 
   onChatWheel(event: WheelEvent): void {
